@@ -1,0 +1,119 @@
+import streamlit as st
+import yfinance as yf
+import ta
+import requests
+
+# ========= CONFIGURAÇÃO =========
+st.set_page_config(
+    page_title="AlphanauR",
+    page_icon="🦅",
+    layout="centered"
+)
+
+TELEGRAM_TOKEN = "SEU_TOKEN"
+CHAT_ID = "SEU_CHAT_ID"
+
+def enviar_telegram(msg):
+    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+    requests.post(url, data={"chat_id": CHAT_ID, "text": msg})
+
+# ========= ESTILO PREMIUM =========
+st.markdown("""
+<style>
+body {
+    background-color: #0e0e0e;
+}
+.main {
+    background-color: #0e0e0e;
+}
+.card {
+    background: #161616;
+    border-radius: 16px;
+    padding: 25px;
+    box-shadow: 0 0 20px rgba(212,175,55,0.15);
+}
+.titulo {
+    color: #d4af37;
+    text-align: center;
+    font-size: 36px;
+    font-weight: bold;
+}
+.sub {
+    color: #aaaaaa;
+    text-align: center;
+}
+.botao > button {
+    background: linear-gradient(90deg, #d4af37, #f0d98c);
+    color: black;
+    font-weight: bold;
+    border-radius: 12px;
+    height: 60px;
+    font-size: 18px;
+}
+.resultado {
+    text-align: center;
+    font-size: 32px;
+    margin-top: 15px;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ========= CABEÇALHO =========
+st.markdown("<div class='titulo'>🦅 ALPHANAUR</div>", unsafe_allow_html=True)
+st.markdown("<div class='sub'>Disciplina acima do lucro • SEM GALE</div><br>", unsafe_allow_html=True)
+
+# ========= CARD =========
+st.markdown("<div class='card'>", unsafe_allow_html=True)
+
+ativo = st.selectbox("📊 Índice", ["NAS100", "US30", "GER40", "SPX500"])
+timeframe = st.selectbox("⏱ Timeframe", ["1m", "5m"])
+
+st.markdown("</div>", unsafe_allow_html=True)
+
+# ========= BOTÃO =========
+st.markdown("<div class='botao'>", unsafe_allow_html=True)
+clicou = st.button("🔔 GERAR SINAL")
+st.markdown("</div>", unsafe_allow_html=True)
+
+# ========= LÓGICA =========
+if clicou:
+    tickers = {
+        "NAS100": "^NDX",
+        "US30": "^DJI",
+        "GER40": "^GDAXI",
+        "SPX500": "^GSPC"
+    }
+
+    dados = yf.download(
+        tickers[ativo],
+        period="1d",
+        interval=timeframe,
+        progress=False
+    )
+
+    if len(dados) < 30:
+        st.warning("Dados insuficientes")
+    else:
+        dados["ema9"] = ta.trend.ema_indicator(dados["Close"], 9)
+        dados["ema21"] = ta.trend.ema_indicator(dados["Close"], 21)
+        dados["rsi"] = ta.momentum.rsi(dados["Close"], 14)
+
+        ultimo = dados.iloc[-1]
+        sinal = "⏳ AGUARDAR"
+
+        if ultimo["ema9"] > ultimo["ema21"] and 50 < ultimo["rsi"] < 70 and ultimo["Close"] > ultimo["Open"]:
+            sinal = "📈 CALL"
+        elif ultimo["ema9"] < ultimo["ema21"] and 30 < ultimo["rsi"] < 50 and ultimo["Close"] < ultimo["Open"]:
+            sinal = "📉 PUT"
+
+        st.markdown(f"<div class='resultado'>{sinal}</div>", unsafe_allow_html=True)
+
+        if sinal != "⏳ AGUARDAR":
+            enviar_telegram(f"""
+🔥 ALPHANAUR – SALA DE ÍNDICES 🔥
+
+📌 Ativo: {ativo}
+⏱ {timeframe}
+🎯 Direção: {sinal}
+⚠️ SEM GALE
+""")
